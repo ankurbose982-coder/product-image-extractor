@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Ankur Creation</title>
+<meta name="description" content="Product Image Extractor — crop catalogue images to 240×240 and 130×130 PNG">
+<meta name="theme-color" content="#e8c84a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ankur Creation">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0e0e0f;
+    --surface: #181819;
+    --surface2: #222224;
+    --border: #2e2e32;
+    --accent: #e8c84a;
+    --accent2: #4ae8c0;
+    --text: #f0f0ee;
+    --muted: #888886;
+    --danger: #e84a6a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 800; letter-spacing: .04em; }
+  header h1 span { color: var(--accent); }
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: .7rem;
+    background: var(--accent);
+    color: #000;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  /* ── LAYOUT ── */
+  .app { display: grid; grid-template-columns: 1fr 320px; height: calc(100vh - 57px); }
+
+  /* ── LEFT PANEL ── */
+  .canvas-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .toolbar label.upload-btn {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+    font-size: .8rem;
+    padding: 8px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: .03em;
+    transition: opacity .15s;
+  }
+  .toolbar label.upload-btn:hover { opacity: .85; }
+  .toolbar input[type=file] { display: none; }
+
+  .toolbar .sep { width: 1px; height: 24px; background: var(--border); }
+
+  .hint {
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    color: var(--muted);
+  }
+
+  .page-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .page-nav button {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 30px; height: 30px;
+    border-radius: 4px;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .15s;
+  }
+  .page-nav button:hover { border-color: var(--accent); }
+  .page-nav .page-info {
+    font-family: 'DM Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+    min-width: 60px;
+    text-align: center;
+  }
+
+  /* ── CANVAS WRAPPER ── */
+  .canvas-wrapper {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    background: #141416;
+    cursor: crosshair;
+  }
+
+  #drop-zone {
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    border: 2px dashed var(--border);
+    margin: 24px;
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: .9rem;
+    transition: border-color .2s;
+  }
+  #drop-zone.drag-over { border-color: var(--accent); color: var(--accent); }
+  #drop-zone .drop-icon { font-size: 3rem; }
+
+  #canvas-container {
+    position: relative;
+    display: none;
+    user-select: none;
+  }
+  #catalogue-img {
+    display: block;
+    max-width: none;
+  }
+
+  /* Selection rectangle */
+  #selection-rect {
+    position: absolute;
+    border: 2px solid var(--accent);
+    background: rgba(232, 200, 74, 0.12);
+    pointer-events: none;
+    display: none;
+    box-shadow: 0 0 0 1px rgba(232,200,74,.3);
+  }
+
+  /* Saved crop overlays */
+  .crop-overlay {
+    position: absolute;
+    border: 2px solid var(--accent2);
+    background: rgba(74, 232, 192, 0.08);
+    pointer-events: none;
+    cursor: default;
+  }
+  .crop-overlay .crop-label {
+    position: absolute;
+    top: 2px; left: 4px;
+    font-family: 'DM Mono', monospace;
+    font-size: .6rem;
+    color: var(--accent2);
+    background: rgba(0,0,0,.7);
+    padding: 1px 4px;
+    border-radius: 2px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* ── RIGHT PANEL ── */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .side-header {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .side-header h2 { font-size: .85rem; font-weight: 700; letter-spacing: .05em; color: var(--muted); text-transform: uppercase; }
+
+  /* Crop form */
+  .crop-form {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .form-row { margin-bottom: 10px; }
+  .form-row label {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: .68rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .form-row input, .form-row select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-family: 'DM Mono', monospace;
+    font-size: .8rem;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .form-row input:focus, .form-row select:focus { border-color: var(--accent); }
+
+  .form-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-primary {
+    flex: 1;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 9px 0;
+    border-radius: 6px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: .82rem;
+    cursor: pointer;
+    transition: opacity .15s;
+    letter-spacing: .02em;
+  }
+  .btn-primary:hover { opacity: .85; }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 9px 14px;
+    border-radius: 6px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: .82rem;
+    cursor: pointer;
+    transition: border-color .15s;
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--text); }
+
+  .selection-info {
+    font-family: 'DM Mono', monospace;
+    font-size: .68rem;
+    color: var(--muted);
+    margin-top: 8px;
+    min-height: 16px;
+  }
+  .selection-info.active { color: var(--accent2); }
+
+  /* Crop preview */
+  .preview-area {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .preview-area h3 {
+    font-family: 'DM Mono', monospace;
+    font-size: .68rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 10px;
+  }
+  #preview-canvas {
+    width: 120px; height: 120px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    display: block;
+  }
+
+  /* Crops list */
+  .crops-list-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 18px 80px;
+  }
+  .crops-list-wrap::-webkit-scrollbar { width: 4px; }
+  .crops-list-wrap::-webkit-scrollbar-track { background: transparent; }
+  .crops-list-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .crop-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    margin-bottom: 6px;
+    background: var(--surface2);
+    transition: border-color .15s;
+  }
+  .crop-item:hover { border-color: var(--accent2); }
+  .crop-thumb {
+    width: 44px; height: 44px;
+    border-radius: 4px;
+    object-fit: contain;
+    background: #fff;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+  .crop-info { flex: 1; min-width: 0; }
+  .crop-info .crop-code {
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    color: var(--accent);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .crop-info .crop-name {
+    font-size: .7rem;
+    color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .crop-actions { display: flex; flex-direction: column; gap: 4px; }
+  .btn-icon {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 26px; height: 26px;
+    border-radius: 4px;
+    font-size: .75rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+  }
+  .btn-icon:hover.download { border-color: var(--accent2); color: var(--accent2); }
+  .btn-icon:hover.delete { border-color: var(--danger); color: var(--danger); }
+
+  /* Download all bar */
+  .download-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 12px 18px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .download-bar .count {
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    color: var(--muted);
+    flex: 1;
+  }
+  .btn-download-all {
+    background: var(--accent2);
+    color: #000;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: .78rem;
+    cursor: pointer;
+    transition: opacity .15s;
+    letter-spacing: .02em;
+  }
+  .btn-download-all:hover { opacity: .85; }
+  .btn-download-all:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    bottom: 24px; left: 50%; transform: translateX(-50%) translateY(60px);
+    background: var(--accent);
+    color: #000;
+    padding: 10px 24px;
+    border-radius: 24px;
+    font-weight: 700;
+    font-size: .82rem;
+    opacity: 0;
+    transition: all .3s;
+    pointer-events: none;
+    z-index: 9999;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* zoom controls */
+  .zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .zoom-controls button {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 28px; height: 28px;
+    border-radius: 4px;
+    font-size: .9rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .15s;
+  }
+  .zoom-controls button:hover { border-color: var(--accent); }
+  .zoom-level {
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    color: var(--muted);
+    min-width: 36px;
+    text-align: center;
+  }
+
+  /* ── MOBILE RESPONSIVE ── */
+  @media (max-width: 768px) {
+    header { padding: 10px 14px; }
+    header h1 { font-size: .82rem; }
+    .badge { font-size: .58rem; padding: 2px 7px; }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: auto;
+    }
+
+    .canvas-panel {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      height: 52vh;
+      flex-shrink: 0;
+    }
+
+    .toolbar {
+      padding: 8px 10px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .toolbar label.upload-btn { font-size: .73rem; padding: 7px 11px; }
+    .hint { display: none; }
+    .toolbar .sep { display: none; }
+    .page-nav { margin-left: 0; }
+    .page-nav button { width: 34px; height: 34px; }
+    .zoom-controls button { width: 34px; height: 34px; font-size: 1rem; }
+
+    .side-panel {
+      position: relative !important;
+      height: auto;
+      overflow: visible;
+    }
+
+    .crop-form { overflow-y: visible; }
+
+    .crops-list-wrap {
+      max-height: 300px;
+      padding-bottom: 90px;
+    }
+
+    .download-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 150;
+      padding: 10px 14px;
+    }
+
+    .btn-primary, .btn-secondary { padding: 11px 0; font-size: .85rem; }
+    .btn-icon { width: 34px; height: 34px; font-size: .82rem; }
+    .form-row input, .form-row select { padding: 10px 12px; font-size: .85rem; }
+
+    #preview-canvas { width: 100px !important; height: 100px !important; }
+    #preview-canvas-130 { width: 55px !important; height: 55px !important; }
+  }
+
+  @media (max-width: 400px) {
+    header h1 { font-size: .7rem; }
+    .canvas-panel { height: 44vh; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PWA Install Banner -->
+<div id="install-banner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#181819;border-top:1px solid #2e2e32;padding:12px 20px;align-items:center;gap:12px;box-shadow:0 -4px 20px rgba(0,0,0,.4);">
+  <div style="flex:1;">
+    <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;color:#f0f0ee;">📦 Install Ankur Creation</div>
+    <div style="font-family:'DM Mono',monospace;font-size:.68rem;color:#888886;margin-top:2px;">Add to home screen for offline use</div>
+  </div>
+  <button id="btn-install" style="background:#e8c84a;color:#000;border:none;padding:8px 18px;border-radius:6px;font-family:'Syne',sans-serif;font-weight:700;font-size:.8rem;cursor:pointer;">Install</button>
+  <button id="btn-install-dismiss" style="background:none;border:1px solid #2e2e32;color:#888886;padding:8px 12px;border-radius:6px;font-size:.8rem;cursor:pointer;">✕</button>
+</div>
+
+<header>
+  <h1>ANKUR <span>CREATION</span> — Product Image Extractor</h1>
+  <span class="badge">240×240 &amp; 130×130 PNG</span>
+</header>
+
+<div class="app">
+  <!-- LEFT: Canvas -->
+  <div class="canvas-panel">
+    <div class="toolbar">
+      <label class="upload-btn">
+        ＋ Load Catalogue Page
+        <input type="file" id="file-input" accept="image/*" multiple>
+      </label>
+      <div class="sep"></div>
+      <span class="hint">Draw a box around each product → name it → save</span>
+
+      <div class="page-nav">
+        <button id="prev-page" title="Previous page">‹</button>
+        <span class="page-info" id="page-info">— / —</span>
+        <button id="next-page" title="Next page">›</button>
+      </div>
+      <div class="sep"></div>
+      <div class="zoom-controls">
+        <button id="zoom-out">−</button>
+        <span class="zoom-level" id="zoom-display">100%</span>
+        <button id="zoom-in">+</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrapper" id="canvas-wrapper">
+      <div id="drop-zone">
+        <div class="drop-icon">🗂</div>
+        <div>Upload catalogue page images to get started</div>
+        <div style="font-size:.8rem; color:#555">Supports JPG, PNG — multiple files OK</div>
+      </div>
+      <div id="canvas-container">
+        <img id="catalogue-img" src="" alt="catalogue">
+        <div id="selection-rect"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Side panel -->
+  <div class="side-panel" style="position:relative">
+    <div class="side-header">
+      <h2>Crop &amp; Export</h2>
+
+    </div>
+
+    <!-- Form -->
+    <div class="crop-form">
+      <div class="form-row">
+        <label>Product Name</label>
+        <input type="text" id="input-name" placeholder="e.g. Pillar Cock" />
+      </div>
+      <div class="form-row">
+        <label>Background removal</label>
+        <select id="input-bg">
+          <option value="white">Remove white background</option>
+          <option value="keep">Keep as-is</option>
+        </select>
+      </div>
+
+      <div class="selection-info" id="selection-info">Draw a selection on the image first</div>
+
+      <div class="form-actions">
+        <button class="btn-primary" id="btn-save-crop" disabled>Save Crop</button>
+        <button class="btn-secondary" id="btn-clear-sel">Clear</button>
+      </div>
+
+      <!-- Preview -->
+      <div style="margin-top:12px">
+        <div class="preview-area" style="padding:0">
+          <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;">
+            <div>
+              <h3 style="margin-bottom:6px;font-family:'DM Mono',monospace;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">240×240</h3>
+              <canvas id="preview-canvas" width="240" height="240" style="width:120px;height:120px;border:1px solid var(--border);border-radius:6px;background:#fff;display:block;"></canvas>
+            </div>
+            <div>
+              <h3 style="margin-bottom:6px;font-family:'DM Mono',monospace;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">130×130</h3>
+              <canvas id="preview-canvas-130" width="130" height="130" style="width:65px;height:65px;border:1px solid var(--border);border-radius:6px;background:#fff;display:block;"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Saved crops list -->
+    <div class="crops-list-wrap" id="crops-list">
+      <div style="color:var(--muted); font-size:.8rem; margin-top:8px; font-family:'DM Mono',monospace;">
+        No crops saved yet.
+      </div>
+    </div>
+
+    <!-- Download bar -->
+    <div class="download-bar">
+      <span class="count" id="crop-count">0 crops saved</span>
+      <button class="btn-download-all" id="btn-download-all" disabled>↓ Download All as ZIP</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast">Crop saved!</div>
+
+<!-- JSZip for zip download -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+// ── STATE ──
+let pages = [];          // Array of {name, dataURL, img}
+let currentPage = 0;
+let zoom = 1.0;
+let selection = null;    // {x, y, w, h} in image coords
+let isDragging = false;
+let dragStart = {x:0, y:0};
+let crops = [];          // Array of saved crop objects
+
+// ── ELEMENTS ──
+const fileInput    = document.getElementById('file-input');
+const dropZone     = document.getElementById('drop-zone');
+const canvasContainer = document.getElementById('canvas-container');
+const catalogueImg = document.getElementById('catalogue-img');
+const selRect      = document.getElementById('selection-rect');
+const canvasWrapper= document.getElementById('canvas-wrapper');
+const pageInfo     = document.getElementById('page-info');
+const btnSaveCrop  = document.getElementById('btn-save-crop');
+const btnClearSel  = document.getElementById('btn-clear-sel');
+const inputName    = document.getElementById('input-name');
+const inputBg      = document.getElementById('input-bg');
+const selectionInfo= document.getElementById('selection-info');
+const previewCanvas= document.getElementById('preview-canvas');
+const previewCtx   = previewCanvas.getContext('2d');
+const previewCanvas130 = document.getElementById('preview-canvas-130');
+const previewCtx130    = previewCanvas130.getContext('2d');
+const cropsList    = document.getElementById('crops-list');
+const cropCount    = document.getElementById('crop-count');
+const btnDownloadAll = document.getElementById('btn-download-all');
+const zoomDisplay  = document.getElementById('zoom-display');
+
+// ── FILE LOADING ──
+fileInput.addEventListener('change', e => loadFiles(e.target.files));
+
+// Drag & drop onto drop zone
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  loadFiles(e.dataTransfer.files);
+});
+
+function loadFiles(files) {
+  const arr = Array.from(files).filter(f => f.type.startsWith('image/'));
+  if (!arr.length) return;
+  
+  let loaded = 0;
+  const newPages = [];
+
+  arr.forEach((file, i) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        newPages[i] = { name: file.name, dataURL: ev.target.result, img };
+        loaded++;
+        if (loaded === arr.length) {
+          pages = pages.concat(newPages.filter(Boolean));
+          currentPage = pages.length - arr.length;
+          showPage(currentPage);
+        }
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function showPage(idx) {
+  if (!pages.length) return;
+  currentPage = Math.max(0, Math.min(idx, pages.length - 1));
+  const p = pages[currentPage];
+  
+  dropZone.style.display = 'none';
+  canvasContainer.style.display = 'block';
+  catalogueImg.src = p.dataURL;
+  
+  applyZoom();
+  clearSelection();
+  updatePageInfo();
+  renderCropOverlays();
+}
+
+function applyZoom() {
+  if (!pages.length) return;
+  const p = pages[currentPage];
+  const w = Math.round(p.img.naturalWidth * zoom);
+  const h = Math.round(p.img.naturalHeight * zoom);
+  catalogueImg.style.width = w + 'px';
+  catalogueImg.style.height = h + 'px';
+  canvasContainer.style.width = w + 'px';
+  canvasContainer.style.height = h + 'px';
+  zoomDisplay.textContent = Math.round(zoom * 100) + '%';
+  renderCropOverlays();
+}
+
+function updatePageInfo() {
+  pageInfo.textContent = pages.length ? `${currentPage + 1} / ${pages.length}` : '— / —';
+}
+
+// ── ZOOM ──
+document.getElementById('zoom-in').addEventListener('click', () => {
+  zoom = Math.min(zoom + 0.25, 3);
+  applyZoom();
+});
+document.getElementById('zoom-out').addEventListener('click', () => {
+  zoom = Math.max(zoom - 0.25, 0.25);
+  applyZoom();
+});
+
+// ── PAGE NAV ──
+document.getElementById('prev-page').addEventListener('click', () => showPage(currentPage - 1));
+document.getElementById('next-page').addEventListener('click', () => showPage(currentPage + 1));
+
+// ── SELECTION DRAWING ──
+function getImageCoords(e) {
+  const rect = catalogueImg.getBoundingClientRect();
+  const p = pages[currentPage];
+  const scaleX = p.img.naturalWidth / rect.width;
+  const scaleY = p.img.naturalHeight / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY,
+  };
+}
+
+function getDisplayCoords(imgX, imgY) {
+  const p = pages[currentPage];
+  const displayW = p.img.naturalWidth * zoom;
+  const displayH = p.img.naturalHeight * zoom;
+  return {
+    x: (imgX / p.img.naturalWidth) * displayW,
+    y: (imgY / p.img.naturalHeight) * displayH,
+  };
+}
+
+canvasContainer.addEventListener('mousedown', e => {
+  if (!pages.length) return;
+  e.preventDefault();
+  isDragging = true;
+  dragStart = getImageCoords(e);
+  selection = { x: dragStart.x, y: dragStart.y, w: 0, h: 0 };
+  updateSelRect();
+});
+
+window.addEventListener('mousemove', e => {
+  if (!isDragging || !pages.length) return;
+  const cur = getImageCoords(e);
+  selection = {
+    x: Math.min(dragStart.x, cur.x),
+    y: Math.min(dragStart.y, cur.y),
+    w: Math.abs(cur.x - dragStart.x),
+    h: Math.abs(cur.y - dragStart.y),
+  };
+  updateSelRect();
+  if (selection.w > 10 && selection.h > 10) {
+    updatePreview();
+    btnSaveCrop.disabled = false;
+    selectionInfo.textContent = `Selection: ${Math.round(selection.w)} × ${Math.round(selection.h)} px`;
+    selectionInfo.classList.add('active');
+  }
+});
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+// ── TOUCH SUPPORT FOR MOBILE ──
+function getTouchImageCoords(touch) {
+  const rect = catalogueImg.getBoundingClientRect();
+  const p = pages[currentPage];
+  const scaleX = p.img.naturalWidth / rect.width;
+  const scaleY = p.img.naturalHeight / rect.height;
+  return {
+    x: (touch.clientX - rect.left) * scaleX,
+    y: (touch.clientY - rect.top) * scaleY,
+  };
+}
+
+canvasContainer.addEventListener('touchstart', e => {
+  if (!pages.length) return;
+  e.preventDefault();
+  const touch = e.touches[0];
+  isDragging = true;
+  dragStart = getTouchImageCoords(touch);
+  selection = { x: dragStart.x, y: dragStart.y, w: 0, h: 0 };
+  updateSelRect();
+}, { passive: false });
+
+canvasContainer.addEventListener('touchmove', e => {
+  if (!isDragging || !pages.length) return;
+  e.preventDefault();
+  const touch = e.touches[0];
+  const cur = getTouchImageCoords(touch);
+  selection = {
+    x: Math.min(dragStart.x, cur.x),
+    y: Math.min(dragStart.y, cur.y),
+    w: Math.abs(cur.x - dragStart.x),
+    h: Math.abs(cur.y - dragStart.y),
+  };
+  updateSelRect();
+  if (selection.w > 10 && selection.h > 10) {
+    updatePreview();
+    btnSaveCrop.disabled = false;
+    btnAiName.disabled = false;
+    selectionInfo.textContent = `Selection: ${Math.round(selection.w)} × ${Math.round(selection.h)} px`;
+    selectionInfo.classList.add('active');
+  }
+}, { passive: false });
+
+canvasContainer.addEventListener('touchend', () => {
+  if (isDragging && selection && selection.w > 10 && selection.h > 10) {
+    autoDetectName();
+  }
+  isDragging = false;
+});
+  if (!selection || !pages.length) return;
+  const p = pages[currentPage];
+  const containerRect = canvasContainer.getBoundingClientRect();
+  const containerLeft = canvasWrapper.scrollLeft;
+  const containerTop  = canvasWrapper.scrollTop;
+
+  const dx = getDisplayCoords(selection.x, selection.y);
+  const dw = (selection.w / p.img.naturalWidth) * (p.img.naturalWidth * zoom);
+  const dh = (selection.h / p.img.naturalHeight) * (p.img.naturalHeight * zoom);
+
+  selRect.style.display = 'block';
+  selRect.style.left   = dx.x + 'px';
+  selRect.style.top    = dx.y + 'px';
+  selRect.style.width  = dw + 'px';
+  selRect.style.height = dh + 'px';
+}
+
+function clearSelection() {
+  selection = null;
+  selRect.style.display = 'none';
+  btnSaveCrop.disabled = true;
+  selectionInfo.textContent = 'Draw a selection on the image first';
+  selectionInfo.classList.remove('active');
+  previewCtx.clearRect(0, 0, 240, 240);
+  previewCtx.fillStyle = '#fff';
+  previewCtx.fillRect(0, 0, 240, 240);
+  previewCtx130.clearRect(0, 0, 130, 130);
+  previewCtx130.fillStyle = '#fff';
+  previewCtx130.fillRect(0, 0, 130, 130);
+}
+
+// ── PREVIEW ──
+function updatePreview() {
+  if (!selection || !pages.length) return;
+  const p = pages[currentPage];
+
+  previewCtx.clearRect(0, 0, 240, 240);
+  previewCtx.fillStyle = '#ffffff';
+  previewCtx.fillRect(0, 0, 240, 240);
+
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = selection.w;
+  tempCanvas.height = selection.h;
+  const tc = tempCanvas.getContext('2d');
+  tc.drawImage(p.img, selection.x, selection.y, selection.w, selection.h, 0, 0, selection.w, selection.h);
+
+  const removeBg = inputBg.value === 'white';
+  if (removeBg) {
+    const imageData = tc.getImageData(0, 0, selection.w, selection.h);
+    removeWhiteBackground(imageData);
+    tc.putImageData(imageData, 0, 0);
+  }
+
+  // Fit into 240x240 with 12px padding
+  const pad = 12;
+  const maxDim = 240 - pad * 2;
+  const scale = Math.min(maxDim / selection.w, maxDim / selection.h);
+  const dw = selection.w * scale;
+  const dh = selection.h * scale;
+  const dx = (240 - dw) / 2;
+  const dy = (240 - dh) / 2;
+  previewCtx.drawImage(tempCanvas, dx, dy, dw, dh);
+
+  // Also draw 130x130 preview
+  previewCtx130.clearRect(0, 0, 130, 130);
+  previewCtx130.fillStyle = '#ffffff';
+  previewCtx130.fillRect(0, 0, 130, 130);
+  const pad130 = 7;
+  const maxDim130 = 130 - pad130 * 2;
+  const scale130 = Math.min(maxDim130 / selection.w, maxDim130 / selection.h);
+  const dw130 = selection.w * scale130;
+  const dh130 = selection.h * scale130;
+  const dx130 = (130 - dw130) / 2;
+  const dy130 = (130 - dh130) / 2;
+  previewCtx130.drawImage(tempCanvas, dx130, dy130, dw130, dh130);
+}
+
+function removeWhiteBackground(imageData) {
+  const d = imageData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i+1], b = d[i+2];
+    // Remove near-white pixels
+    if (r > 230 && g > 230 && b > 230) {
+      d[i+3] = 0; // transparent
+    }
+  }
+}
+
+// Update preview live when bg option changes
+inputBg.addEventListener('change', () => { if (selection) updatePreview(); });
+
+// ── SAVE CROP ──
+btnSaveCrop.addEventListener('click', saveCrop);
+
+function renderAtSize(tempCanvas, size, selW, selH) {
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  const pad = Math.round(size * 0.05);
+  const maxDim = size - pad * 2;
+  const scale = Math.min(maxDim / selW, maxDim / selH);
+  const dw = selW * scale, dh = selH * scale;
+  const dx = (size - dw) / 2, dy = (size - dh) / 2;
+  ctx.drawImage(tempCanvas, dx, dy, dw, dh);
+  return c.toDataURL('image/png');
+}
+
+function saveCrop() {
+  if (!selection || !pages.length) return;
+  const name = inputName.value.trim() || `Product-${Date.now()}`;
+  const p = pages[currentPage];
+
+  // Prepare source canvas (with optional bg removal)
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = selection.w;
+  tempCanvas.height = selection.h;
+  const tc = tempCanvas.getContext('2d');
+  tc.drawImage(p.img, selection.x, selection.y, selection.w, selection.h, 0, 0, selection.w, selection.h);
+
+  if (inputBg.value === 'white') {
+    const imageData = tc.getImageData(0, 0, selection.w, selection.h);
+    removeWhiteBackground(imageData);
+    tc.putImageData(imageData, 0, 0);
+  }
+
+  // Render both sizes
+  const dataURL240 = renderAtSize(tempCanvas, 240, selection.w, selection.h);
+  const dataURL130 = renderAtSize(tempCanvas, 130, selection.w, selection.h);
+
+  const crop = {
+    id: Date.now(),
+    name,
+    pageIdx: currentPage,
+    pageName: p.name,
+    selection: { ...selection },
+    dataURL: dataURL240,
+    dataURL240,
+    dataURL130,
+  };
+  crops.push(crop);
+
+  renderCropOverlays();
+  renderCropsList();
+  showToast(`✓ "${name}" saved`);
+  clearSelection();
+  inputName.value = '';
+}
+
+// ── CROP OVERLAYS ──
+function renderCropOverlays() {
+  // Remove existing overlays
+  document.querySelectorAll('.crop-overlay').forEach(el => el.remove());
+  if (!pages.length) return;
+
+  const pageCrops = crops.filter(c => c.pageIdx === currentPage);
+  const p = pages[currentPage];
+
+  pageCrops.forEach(crop => {
+    const sel = crop.selection;
+    const dx = getDisplayCoords(sel.x, sel.y);
+    const dw = (sel.w / p.img.naturalWidth) * (p.img.naturalWidth * zoom);
+    const dh = (sel.h / p.img.naturalHeight) * (p.img.naturalHeight * zoom);
+
+    const el = document.createElement('div');
+    el.className = 'crop-overlay';
+    el.style.left   = dx.x + 'px';
+    el.style.top    = dx.y + 'px';
+    el.style.width  = dw + 'px';
+    el.style.height = dh + 'px';
+
+    const label = document.createElement('div');
+    label.className = 'crop-label';
+    label.textContent = crop.name;
+    el.appendChild(label);
+
+    canvasContainer.appendChild(el);
+  });
+}
+
+// ── CROPS LIST ──
+function renderCropsList() {
+  cropCount.textContent = `${crops.length} crop${crops.length !== 1 ? 's' : ''} saved`;
+  btnDownloadAll.disabled = crops.length === 0;
+
+  if (crops.length === 0) {
+    cropsList.innerHTML = '<div style="color:var(--muted); font-size:.8rem; margin-top:8px; font-family:\'DM Mono\',monospace;">No crops saved yet.</div>';
+    return;
+  }
+
+  cropsList.innerHTML = '';
+  crops.forEach((crop, idx) => {
+    const item = document.createElement('div');
+    item.className = 'crop-item';
+
+    const thumb = document.createElement('img');
+    thumb.className = 'crop-thumb';
+    thumb.src = crop.dataURL;
+
+    const info = document.createElement('div');
+    info.className = 'crop-info';
+    info.innerHTML = `<div class="crop-code">${crop.name}</div><div class="crop-name" style="color:var(--accent2)">240×240 &amp; 130×130</div>`;
+
+    const actions = document.createElement('div');
+    actions.className = 'crop-actions';
+
+    const dlBtn240 = document.createElement('button');
+    dlBtn240.className = 'btn-icon download';
+    dlBtn240.title = 'Download 240×240';
+    dlBtn240.innerHTML = '240';
+    dlBtn240.style.fontSize = '.55rem';
+    dlBtn240.style.width = '32px';
+    dlBtn240.addEventListener('click', () => downloadCropSize(crop, 240));
+
+    const dlBtn130 = document.createElement('button');
+    dlBtn130.className = 'btn-icon download';
+    dlBtn130.title = 'Download 130×130';
+    dlBtn130.innerHTML = '130';
+    dlBtn130.style.fontSize = '.55rem';
+    dlBtn130.style.width = '32px';
+    dlBtn130.addEventListener('click', () => downloadCropSize(crop, 130));
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn-icon delete';
+    delBtn.title = 'Delete';
+    delBtn.innerHTML = '✕';
+    delBtn.addEventListener('click', () => {
+      crops.splice(idx, 1);
+      renderCropsList();
+      renderCropOverlays();
+    });
+
+    actions.appendChild(dlBtn240);
+    actions.appendChild(dlBtn130);
+    actions.appendChild(delBtn);
+    item.appendChild(thumb);
+    item.appendChild(info);
+    item.appendChild(actions);
+    cropsList.appendChild(item);
+  });
+}
+
+// ── DOWNLOAD ──
+function downloadCropSize(crop, size) {
+  const a = document.createElement('a');
+  a.href = size === 130 ? crop.dataURL130 : crop.dataURL240;
+  a.download = `${crop.name}_${size}x${size}.png`;
+  a.click();
+}
+
+function downloadCrop(crop) {
+  downloadCropSize(crop, 240);
+}
+
+btnDownloadAll.addEventListener('click', async () => {
+  if (!crops.length) return;
+  btnDownloadAll.disabled = true;
+  btnDownloadAll.textContent = 'Zipping…';
+
+  const zip = new JSZip();
+  const folder240 = zip.folder('240x240');
+  const folder130 = zip.folder('130x130');
+  crops.forEach(crop => {
+    folder240.file(`${crop.name}.png`, crop.dataURL240.split(',')[1], { base64: true });
+    folder130.file(`${crop.name}.png`, crop.dataURL130.split(',')[1], { base64: true });
+  });
+
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'ankur_creation_images.zip';
+  a.click();
+  URL.revokeObjectURL(url);
+
+  btnDownloadAll.disabled = false;
+  btnDownloadAll.textContent = '↓ Download All as ZIP';
+  showToast(`✓ ZIP with ${crops.length} images (240×240 + 130×130) downloaded`);
+});
+
+// ── CLEAR BUTTON ──
+btnClearSel.addEventListener('click', clearSelection);
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── KEYBOARD SHORTCUTS ──
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') clearSelection();
+  if ((e.key === 'Enter') && !btnSaveCrop.disabled) {
+    if (document.activeElement !== inputName) saveCrop();
+  }
+  if (e.key === 'ArrowRight' && e.altKey) showPage(currentPage + 1);
+  if (e.key === 'ArrowLeft' && e.altKey) showPage(currentPage - 1);
+});
+
+// Init preview
+previewCtx.fillStyle = '#ffffff';
+previewCtx.fillRect(0, 0, 240, 240);
+previewCtx130.fillStyle = '#ffffff';
+previewCtx130.fillRect(0, 0, 130, 130);
+<!-- PWA Install & Service Worker -->
+<script>
+// Register service worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
+// Install prompt
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  showInstallBanner();
+});
+
+function showInstallBanner() {
+  const banner = document.getElementById('install-banner');
+  if (banner) banner.style.display = 'flex';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('btn-install');
+  const dismiss = document.getElementById('btn-install-dismiss');
+  if (btn) btn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById('install-banner').style.display = 'none';
+  });
+  if (dismiss) dismiss.addEventListener('click', () => {
+    document.getElementById('install-banner').style.display = 'none';
+  });
+});
+
+window.addEventListener('appinstalled', () => {
+  const banner = document.getElementById('install-banner');
+  if (banner) banner.style.display = 'none';
+});
+</script>
+</body>
+</html>
